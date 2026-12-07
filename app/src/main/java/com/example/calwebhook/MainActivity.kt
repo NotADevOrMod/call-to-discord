@@ -5,6 +5,16 @@ import android.app.Activity
 import android.content.ContentUris
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.view.Gravity
 import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Calendars
@@ -58,14 +68,26 @@ class MainActivity : Activity() {
 
     private lateinit var prefs: SharedPreferences
     private lateinit var webhookIn: EditText
-    private lateinit var rangeSpin: Spinner
     private lateinit var devBox: LinearLayout
     private lateinit var icsBox: LinearLayout
     private lateinit var icsIn: EditText
     private lateinit var status: TextView
     private lateinit var grantBtn: Button
 
-    private val ranges = listOf("Today", "Tomorrow", "Next 7 days", "Next 30 days")
+    private val BG = Color.parseColor("#1E1F22")
+    private val CARD = Color.parseColor("#2B2D31")
+    private val FIELD = Color.parseColor("#1E1F22")
+    private val STROKE = Color.parseColor("#3F4147")
+    private val TXT = Color.parseColor("#F2F3F5")
+    private val SUB = Color.parseColor("#B5BAC1")
+    private val ACCENT = Color.parseColor("#5865F2")
+    private val OK = Color.parseColor("#3BA55D")
+    private val WARN = Color.parseColor("#FAA61A")
+    private val ERR = Color.parseColor("#ED4245")
+    private val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
+    private val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
+    private var rangeIdx = 2
+    private val chips = mutableListOf<TextView>()
     private val dayMap = mapOf(
         "MO" to DayOfWeek.MONDAY, "TU" to DayOfWeek.TUESDAY, "WE" to DayOfWeek.WEDNESDAY,
         "TH" to DayOfWeek.THURSDAY, "FR" to DayOfWeek.FRIDAY, "SA" to DayOfWeek.SATURDAY,
@@ -76,80 +98,207 @@ class MainActivity : Activity() {
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
-    private fun heading(t: String, size: Float = 16f) = TextView(this).apply {
+    private fun lp(top: Int = 0) =
+        LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(top) }
+
+    private fun rounded(fill: Int, radiusDp: Int, stroke: Int? = null) = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dp(radiusDp).toFloat()
+        if (stroke != null) setStroke(dp(1), stroke)
+    }
+
+    private fun ripple(fill: Int, radiusDp: Int, stroke: Int? = null) = RippleDrawable(
+        ColorStateList.valueOf(0x33FFFFFF),
+        rounded(fill, radiusDp, stroke),
+        rounded(Color.WHITE, radiusDp)
+    )
+
+    private fun card(title: String, hint: String? = null): LinearLayout {
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(CARD, 16)
+            setPadding(dp(16), dp(14), dp(16), dp(16))
+        }
+        c.addView(TextView(this).apply {
+            text = title
+            textSize = 16f
+            setTextColor(TXT)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, 0, 0, if (hint == null) dp(8) else 0)
+        })
+        if (hint != null) {
+            c.addView(TextView(this).apply {
+                text = hint
+                textSize = 12.5f
+                setTextColor(SUB)
+                setPadding(0, dp(2), 0, dp(10))
+            })
+        }
+        return c
+    }
+
+    private fun styleInput(e: EditText): EditText = e.apply {
+        setTextColor(TXT)
+        setHintTextColor(Color.parseColor("#80848E"))
+        textSize = 14f
+        background = rounded(FIELD, 10, STROKE)
+        setPadding(dp(12), dp(11), dp(12), dp(11))
+        setSingleLine(true)
+    }
+
+    private fun primaryBtn(t: String, size: Float = 15f): Button = Button(this).apply {
         text = t
         textSize = size
-        setPadding(0, dp(18), 0, dp(6))
+        isAllCaps = false
+        setTextColor(Color.WHITE)
+        setTypeface(typeface, Typeface.BOLD)
+        stateListAnimator = null
+        background = ripple(ACCENT, 12)
+        minHeight = 0
+        minimumHeight = 0
+        minWidth = 0
+        minimumWidth = 0
+        setPadding(dp(18), dp(12), dp(18), dp(12))
+    }
+
+    private fun styleCheck(cb: CheckBox) {
+        cb.setTextColor(TXT)
+        cb.buttonTintList = ColorStateList.valueOf(ACCENT)
+    }
+
+    private fun twoLine(a: String, b: String): CharSequence {
+        val sb = SpannableStringBuilder(a)
+        if (b.isNotBlank()) {
+            val start = sb.length
+            sb.append("\n").append(b)
+            sb.setSpan(ForegroundColorSpan(SUB), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(RelativeSizeSpan(0.82f), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return sb
+    }
+
+    private fun styleChips() {
+        chips.forEachIndexed { i, t ->
+            val sel = i == rangeIdx
+            t.background = ripple(if (sel) ACCENT else FIELD, 10, if (sel) ACCENT else STROKE)
+            t.setTextColor(if (sel) Color.WHITE else SUB)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("cfg", MODE_PRIVATE)
+        rangeIdx = prefs.getInt("range", 2)
+        window.statusBarColor = BG
+        window.navigationBarColor = BG
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(36), dp(16), dp(28))
+            setPadding(dp(16), dp(16), dp(16), dp(28))
         }
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(BG)
+            isFillViewport = true
+            addView(root)
+        })
 
-        root.addView(heading("Calendar to Discord", 24f))
+        // Header
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(ACCENT, 20)
+            setPadding(dp(20), dp(22), dp(20), dp(22))
+        }
+        header.addView(TextView(this).apply {
+            text = "Calendar \u2192 Discord"
+            textSize = 24f
+            setTextColor(Color.WHITE)
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        header.addView(TextView(this).apply {
+            text = "Pick your calendars and post your schedule to a channel."
+            textSize = 13.5f
+            setTextColor(Color.parseColor("#E0E3FF"))
+            setPadding(0, dp(4), 0, 0)
+        })
+        root.addView(header, lp(0))
 
-        root.addView(heading("Discord webhook URL"))
-        webhookIn = EditText(this).apply {
+        // Webhook
+        val hookCard = card("Discord webhook", "Channel settings \u2192 Integrations \u2192 Webhooks")
+        webhookIn = styleInput(EditText(this)).apply {
             hint = "https://discord.com/api/webhooks/..."
             setText(prefs.getString("hook", ""))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine(true)
         }
-        root.addView(webhookIn)
+        hookCard.addView(webhookIn, lp(0))
+        root.addView(hookCard, lp(14))
 
-        root.addView(heading("Range to send"))
-        rangeSpin = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                ranges
-            )
-            setSelection(prefs.getInt("range", 2))
+        // Range chips
+        val rangeCard = card("What to send")
+        val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Today", "Tomorrow", "7 days", "30 days").forEachIndexed { i, label ->
+            val t = TextView(this).apply {
+                text = label
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(0, dp(11), 0, dp(11))
+                setOnClickListener {
+                    rangeIdx = i
+                    styleChips()
+                }
+            }
+            chips.add(t)
+            chipRow.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                if (i > 0) leftMargin = dp(6)
+            })
         }
-        root.addView(rangeSpin)
+        styleChips()
+        rangeCard.addView(chipRow, lp(0))
+        root.addView(rangeCard, lp(12))
 
-        root.addView(heading("Phone calendars (Samsung, Google accounts synced to this phone)"))
-        grantBtn = Button(this).apply {
-            text = "Allow calendar access"
+        // Phone calendars
+        val devCard = card("Phone calendars", "Samsung calendars and any Google account synced to this phone")
+        grantBtn = primaryBtn("Allow calendar access", 14f).apply {
             setOnClickListener {
                 requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 1)
             }
         }
-        root.addView(grantBtn)
+        devCard.addView(grantBtn, lp(0))
         devBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(devBox)
+        devCard.addView(devBox, lp(0))
+        root.addView(devCard, lp(12))
 
-        root.addView(heading("Calendar links (.ics / Google secret iCal address)"))
-        icsIn = EditText(this).apply {
-            hint = "Paste link, then tap Add"
+        // Links
+        val icsCard = card("Calendar links", "Google Calendar \u2192 settings \u2192 Secret address in iCal format")
+        icsIn = styleInput(EditText(this)).apply {
+            hint = "Paste link"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine(true)
         }
-        root.addView(icsIn)
-        root.addView(Button(this).apply {
-            text = "Add link"
+        val addRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        addRow.addView(icsIn, LinearLayout.LayoutParams(0, WRAP, 1f))
+        addRow.addView(primaryBtn("Add", 14f).apply {
             setOnClickListener { addIcs() }
-        })
+        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8) })
+        icsCard.addView(addRow, lp(0))
         icsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(icsBox)
+        icsCard.addView(icsBox, lp(6))
+        root.addView(icsCard, lp(12))
 
-        root.addView(Button(this).apply {
-            text = "Send to Discord"
-            textSize = 18f
+        // Send
+        root.addView(primaryBtn("Send to Discord", 17f).apply {
+            minimumHeight = dp(54)
             setOnClickListener { send() }
-        }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(24) })
+        }, lp(18))
 
-        status = TextView(this).apply { setPadding(0, dp(12), 0, 0) }
-        root.addView(status)
+        status = TextView(this).apply {
+            textSize = 13.5f
+            setTextColor(SUB)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
+        }
+        root.addView(status, lp(0))
 
         refreshDev()
         refreshIcs()
@@ -170,7 +319,7 @@ class MainActivity : Activity() {
     private fun saveBasics() {
         prefs.edit()
             .putString("hook", webhookIn.text.toString().trim())
-            .putInt("range", rangeSpin.selectedItemPosition)
+            .putInt("range", rangeIdx)
             .apply()
     }
 
@@ -202,7 +351,8 @@ class MainActivity : Activity() {
                 val name = cur.getString(1) ?: "?"
                 val acc = cur.getString(2) ?: ""
                 devBox.addView(CheckBox(this).apply {
-                    text = "$name\n$acc"
+                    text = twoLine(name, acc)
+                    styleCheck(this)
                     isChecked = cid in sel
                     setOnCheckedChangeListener { _, on -> toggle("dev_sel", cid, on) }
                 })
@@ -302,14 +452,21 @@ class MainActivity : Activity() {
         icsBox.removeAllViews()
         val on = prefs.getStringSet("ics_on", emptySet())!!
         for (u in icsUrls()) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
             row.addView(CheckBox(this).apply {
                 text = labelFor(u)
+                styleCheck(this)
                 isChecked = u in on
                 setOnCheckedChangeListener { _, v -> toggle("ics_on", u, v) }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(Button(this).apply {
-                text = "Remove"
+            row.addView(TextView(this).apply {
+                text = "\u2715"
+                textSize = 16f
+                setTextColor(ERR)
+                setPadding(dp(14), dp(8), dp(6), dp(8))
                 setOnClickListener {
                     val l = icsUrls()
                     l.remove(u)
@@ -539,7 +696,10 @@ class MainActivity : Activity() {
         if (code !in 200..299) throw Exception("Discord returned $code")
     }
 
-    private fun ui(msg: String) = runOnUiThread { status.text = msg }
+    private fun ui(msg: String, color: Int = SUB) = runOnUiThread {
+        status.text = msg
+        status.setTextColor(color)
+    }
 
     private fun send() {
         saveBasics()
@@ -550,7 +710,7 @@ class MainActivity : Activity() {
         }
         val dev = ZoneId.systemDefault()
         val today = LocalDate.now(dev)
-        val pos = rangeSpin.selectedItemPosition
+        val pos = rangeIdx
         val (a, b, label) = when (pos) {
             0 -> Triple(today, today.plusDays(1), "Today")
             1 -> Triple(today.plusDays(1), today.plusDays(2), "Tomorrow")
@@ -562,6 +722,7 @@ class MainActivity : Activity() {
         val on = prefs.getStringSet("ics_on", emptySet())!!
         val urls = icsUrls().filter { it in on }
 
+        status.setTextColor(SUB)
         status.text = "Sending..."
         Thread {
             try {
@@ -580,9 +741,9 @@ class MainActivity : Activity() {
                     if (i > 0) Thread.sleep(700)
                     post(hook, m)
                 }
-                ui("Sent ${events.size} event(s).$warn")
+                ui("Sent ${events.size} event(s).$warn", if (warn.isEmpty()) OK else WARN)
             } catch (e: Exception) {
-                ui("Failed: ${e.message}")
+                ui("Failed: ${e.message}", ERR)
             }
         }.start()
     }
