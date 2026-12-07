@@ -7,6 +7,8 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.CalendarContract
+import android.provider.CalendarContract.Calendars
+import android.provider.CalendarContract.Instances
 import android.text.InputType
 import android.view.View
 import android.widget.ArrayAdapter
@@ -189,12 +191,11 @@ class MainActivity : Activity() {
         grantBtn.visibility = if (ok) View.GONE else View.VISIBLE
         if (!ok) return
         val sel = prefs.getStringSet("dev_sel", emptySet())!!
-        val c = CalendarContract.Calendars
         contentResolver.query(
-            c.CONTENT_URI,
-            arrayOf(c._ID, c.CALENDAR_DISPLAY_NAME, c.ACCOUNT_NAME),
+            Calendars.CONTENT_URI,
+            arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME),
             null, null,
-            "${c.ACCOUNT_NAME}, ${c.CALENDAR_DISPLAY_NAME}"
+            "${Calendars.ACCOUNT_NAME}, ${Calendars.CALENDAR_DISPLAY_NAME}"
         )?.use { cur ->
             while (cur.moveToNext()) {
                 val cid = cur.getLong(0).toString()
@@ -216,25 +217,23 @@ class MainActivity : Activity() {
 
         // calendar names
         val names = HashMap<Long, String>()
-        val cc = CalendarContract.Calendars
         contentResolver.query(
-            cc.CONTENT_URI, arrayOf(cc._ID, cc.CALENDAR_DISPLAY_NAME), null, null, null
+            Calendars.CONTENT_URI, arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME), null, null, null
         )?.use { cur ->
             while (cur.moveToNext()) names[cur.getLong(0)] = cur.getString(1) ?: "Calendar"
         }
 
         val day = 86_400_000L
-        val b = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        val b = Instances.CONTENT_URI.buildUpon()
         ContentUris.appendId(b, startMs - day)
         ContentUris.appendId(b, endMs + day)
-        val ins = CalendarContract.Instances
         val out = mutableListOf<Ev>()
         contentResolver.query(
             b.build(),
-            arrayOf(ins.TITLE, ins.BEGIN, ins.ALL_DAY, ins.EVENT_LOCATION, ins.CALENDAR_ID),
-            "${ins.CALENDAR_ID} IN (${ids.joinToString(",")})",
+            arrayOf(Instances.TITLE, Instances.BEGIN, Instances.ALL_DAY, Instances.EVENT_LOCATION, Instances.CALENDAR_ID),
+            "${Instances.CALENDAR_ID} IN (${ids.joinToString(",")})",
             null,
-            "${ins.BEGIN} ASC"
+            "${Instances.BEGIN} ASC"
         )?.use { cur ->
             while (cur.moveToNext()) {
                 val allDay = cur.getInt(2) == 1
