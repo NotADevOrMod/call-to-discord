@@ -13,3 +13,8 @@ Android app: pick calendars, tap Send, schedule posts to a Discord webhook.
 4. Pick a range, tap Send to Discord.
 
 Limits: recurrence supports DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, BYDAY (weekly), UNTIL, EXDATE. COUNT and "2nd Tuesday" style rules are not handled for links.
+
+## Profiles & auto-send
+- Profiles: each has its own webhook, calendars, links, range and schedule. Switch with the chips at the top.
+- Auto-send: Off / 30 min / 1 h / 3 h / 6 h / Daily at a chosen time. Runs through Android's JobScheduler, so timing is approximate.
+- "Update one message" edits the previously posted message (Discord webhooks can edit their own messages). "Post new each time" sends a fresh message.
