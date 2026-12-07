@@ -51,7 +51,6 @@ object Scheduler {
             fun build(persisted: Boolean) = JobInfo.Builder(id, ComponentName(ctx, SyncJob::class.java))
                 .setMinimumLatency(delay)
                 .setOverrideDeadline(delay + flex)
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(persisted)
                 .setExtras(extras)
                 .build()
