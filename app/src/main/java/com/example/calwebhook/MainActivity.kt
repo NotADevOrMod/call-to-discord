@@ -331,11 +331,12 @@ class MainActivity : Activity() {
             saveHook()
             val p = store.mutate(cur) { it.auto = i }
             timeBtn.visibility = if (i == 5) View.VISIBLE else View.GONE
-            if (p != null) Scheduler.schedule(applicationContext, p)
+            val err = if (p != null) Scheduler.schedule(applicationContext, p) else null
             Toast.makeText(
                 this@MainActivity,
-                if (i == 0) "Auto-send off" else "Auto-send on",
-                Toast.LENGTH_SHORT
+                if (err != null) "Couldn't schedule: $err"
+                else if (i == 0) "Auto-send off" else "Auto-send on",
+                Toast.LENGTH_LONG
             ).show()
         }
         autoCard.addView(autoG.build(), lp(0))
@@ -348,7 +349,10 @@ class MainActivity : Activity() {
                         it.dailyMin = m
                     }
                     timeBtn.text = "Daily at %02d:%02d".format(h, m)
-                    if (np != null) Scheduler.schedule(applicationContext, np)
+                    val err = if (np != null) Scheduler.schedule(applicationContext, np) else null
+                    if (err != null) {
+                        Toast.makeText(this@MainActivity, "Couldn't schedule: $err", Toast.LENGTH_LONG).show()
+                    }
                 }, p.dailyHour, p.dailyMin, true).show()
             }
         }
